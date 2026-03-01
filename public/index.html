@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>대출비서PRO</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo-mark">🔒</div>
+        <div class="brand">대출비서PRO</div>
+        <div class="status-pill">● 대출비서PRO 연결됨</div>
+      </div>
+      <div class="topbar-actions">
+        <button id="kakaoInquiryTopBtn" class="nav-btn kakao">카카오톡 문의하기</button>
+        <button id="analyzeBtn" class="nav-btn primary">대출리포트 초기화하기</button>
+        <button id="settingsBtn" class="nav-btn hidden">설정</button>
+      </div>
+    </header>
+
+    <main class="app-grid">
+      <aside class="customer-panel block">
+        <div class="panel-title-row">
+          <h2>최근 상담 고객</h2>
+          <span id="customerCount" class="count-pill">0</span>
+        </div>
+        <div class="search-wrap">
+          <input id="searchInput" type="text" placeholder="이름 검색..." />
+        </div>
+        <ul id="customerList" class="customer-list"></ul>
+      </aside>
+
+      <section class="main-panel">
+        <section class="top-sections">
+          <article class="block request-block">
+            <div class="panel-title-row">
+              <h3 class="title-with-icon"><span class="title-icon" aria-hidden="true">👤</span>의뢰인 정보</h3>
+              <span class="step-pill">STEP 1</span>
+            </div>
+
+            <label class="field">
+              <span>중개사(대표자)</span>
+              <input id="brokerName" placeholder="예: 김중개" />
+            </label>
+
+            <label class="field">
+              <span>사무소명</span>
+              <input id="officeName" placeholder="예: 해피부동산 공인중개사사무소" />
+            </label>
+
+            <label class="field">
+              <span>고객명</span>
+              <input id="customerName" placeholder="예: 홍길동" />
+            </label>
+
+            <div id="uploadDropZone" class="upload-box" role="button" tabindex="0">
+              <input id="pdfUploadInput" type="file" accept=".pdf" hidden />
+              <div class="upload-icon">📄</div>
+              <div class="upload-title">PDF 파일 업로드</div>
+              <p>등기부등본 · 건축물대장</p>
+              <p>클릭하거나 파일을 드래그하세요</p>
+              <p id="uploadStatus" class="upload-status">파일 미선택</p>
+            </div>
+
+            <div class="request-bottom-cta">
+              <button id="openUploadedPdfBtn" class="iros-btn">등기부 열어 보기</button>
+              <button id="openIrosBtn" class="iros-btn">등기부 열람 하기</button>
+            </div>
+
+            <input id="ownedHomes" type="hidden" value="1" />
+            <input id="desiredYears" type="hidden" value="30" />
+            <input id="incomeAnnual" type="hidden" value="70000000" />
+            <input id="existingDebtAnnual" type="hidden" value="0" />
+          </article>
+
+          <article class="block analysis-block">
+            <div class="panel-title-row">
+              <h3 class="title-with-icon"><span class="title-icon" aria-hidden="true">📊</span>권리분석 데이터</h3>
+              <div class="title-actions">
+                <span class="step-pill">STEP 2</span>
+                <span id="regionStatus" class="mini-text">지역 미선택</span>
+                <button id="autofillBtn" class="small-btn">자동입력</button>
+              </div>
+            </div>
+
+            <div class="field-grid two">
+              <label class="field">
+                <span>소유자</span>
+                <input id="ownerNameInput" placeholder="-" />
+              </label>
+              <label class="field room-deduction-field">
+                <span>방공제 금액</span>
+                <input id="roomDeductionDisplay" class="room-deduction-input" placeholder="자동 계산" readonly />
+                <div id="roomDeductionMenu" class="room-deduction-menu hidden">
+                  <button type="button" class="room-deduction-menu-item" data-manwon="5500">5,500만원</button>
+                  <button type="button" class="room-deduction-menu-item" data-manwon="4800">4,800만원</button>
+                  <button type="button" class="room-deduction-menu-item" data-manwon="2800">2,800만원</button>
+                  <button type="button" class="room-deduction-menu-item" data-manwon="2500">2,500만원</button>
+                </div>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>주소지</span>
+              <input id="addressInput" placeholder="예: 서울특별시 마포구 아현동 000-0" />
+            </label>
+
+            <div class="field">
+              <span>지역 분류</span>
+              <div id="regionButtons" class="region-tabs">
+                <button class="region-btn active" data-value="A">[A] 투기과열 지구</button>
+                <button class="region-btn" data-value="B">[B] 수도권 비규제</button>
+                <button class="region-btn" data-value="C">[C] 수도권 외 비규제</button>
+              </div>
+              <input id="regionClass" type="hidden" value="A" />
+            </div>
+
+            <div class="field-grid three">
+              <label class="field">
+                <span>전용 면적 (㎡)</span>
+                <input id="exclusiveArea" type="number" step="0.01" placeholder="00.00" />
+              </label>
+              <label class="field kb-field">
+                <div class="field-label-row">
+                  <span>KB 시세 (만원)</span>
+                  <div id="kbDisplayText" class="kb-display">입력값: -</div>
+                </div>
+                <input id="kbValue" type="number" placeholder="금액 입력" />
+              </label>
+              <div class="field action-field">
+                <span>외부 시세 조회</span>
+                <button id="kbCheckBtn" class="kb-btn">KB시세 확인</button>
+              </div>
+            </div>
+            <input id="appraisalValue" type="hidden" value="0" />
+
+            <div class="expectation-table-wrap">
+              <div class="table-head">
+                <span>기대출 상세 내역</span>
+                <button id="addDebtRowBtn" class="link-btn">+ 행 추가</button>
+              </div>
+              <table class="expectation-table">
+                <thead>
+                  <tr>
+                    <th>순위</th>
+                    <th>은행/기관</th>
+                    <th>채권최고액(원)</th>
+                    <th>채권비율%</th>
+                    <th>대출원금</th>
+                  </tr>
+                </thead>
+                <tbody id="debtTableBody">
+                  <tr>
+                    <td>1순위</td>
+                    <td class="debt-bank">은행 · 기관명</td>
+                    <td class="debt-bond">0</td>
+                    <td class="debt-ratio">120</td>
+                    <td class="debt-principal">0</td>
+                  </tr>
+                  <tr>
+                    <td>2순위</td>
+                    <td class="debt-bank">은행 · 기관명</td>
+                    <td class="debt-bond">0</td>
+                    <td class="debt-ratio">120</td>
+                    <td class="debt-principal">0</td>
+                  </tr>
+                  <tr>
+                    <td>3순위</td>
+                    <td class="debt-bank">은행 · 기관명</td>
+                    <td class="debt-bond">0</td>
+                    <td class="debt-ratio">120</td>
+                    <td class="debt-principal">0</td>
+                  </tr>
+                  <tr>
+                    <td>4순위</td>
+                    <td class="debt-bank">은행 · 기관명</td>
+                    <td class="debt-bond">0</td>
+                    <td class="debt-ratio">120</td>
+                    <td class="debt-principal">0</td>
+                  </tr>
+                  <tr>
+                    <td>5순위</td>
+                    <td class="debt-bank">은행 · 기관명</td>
+                    <td class="debt-bond">0</td>
+                    <td class="debt-ratio">120</td>
+                    <td class="debt-principal">0</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div id="parseAlert" class="parse-alert hidden"></div>
+          </article>
+        </section>
+
+        <section class="block loan-block">
+          <div class="panel-title-row">
+            <h3 class="title-with-icon"><span class="title-icon" aria-hidden="true">🧭</span>대출 유형 선택</h3>
+            <div class="title-actions">
+              <button id="ruleSettingsBtn" class="small-btn hidden">규칙표 설정</button>
+              <span class="step-pill">STEP 3</span>
+            </div>
+          </div>
+          <button id="generateReportWideBtn" class="generate-report-wide-btn">대출비서의 대출 리포트 생성하기</button>
+
+          <div class="loan-columns">
+            <div class="loan-column">
+              <div class="column-title title-with-icon"><span class="title-icon" aria-hidden="true">🏠</span>매매잔금 대출</div>
+              <div class="column-desc">주택 매수 시 잔금 처리 목적</div>
+              <div id="purchaseProducts" class="product-group"></div>
+            </div>
+            <div class="loan-column">
+              <div class="column-title title-with-icon"><span class="title-icon" aria-hidden="true">🔐</span>보유주택 담보 대출</div>
+              <div class="column-desc">보유 주택을 담보로 자금 조달 목적</div>
+              <div id="securedProducts" class="product-group"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="block report-block">
+          <div class="panel-title-row report-title">
+            <h3>대출비서 분석 리포트</h3>
+            <span class="green-pill">STEP 4</span>
+          </div>
+
+          <div class="report-split">
+            <div class="report-pane report-pane-left">
+              <div id="reportEmpty" class="report-empty">"대출리포트 생성하기" 버튼을 눌러 결과를 확인하세요.</div>
+              <div id="reportResult" class="report-result hidden"></div>
+            </div>
+            <div id="reportVisualPane" class="report-pane report-pane-right">
+              <div class="report-visual-empty">리포트 이미지 미리보기</div>
+            </div>
+          </div>
+
+          <div class="report-actions">
+            <button id="reportCopyBtn" class="action-btn inquiry">리포트 복사</button>
+            <button id="reportImageDownloadBtn" class="action-btn red">이미지 다운</button>
+            <button id="reportInquiryBtn" class="action-btn navy">대출 문의하기</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <div id="pdfProcessingOverlay" class="pdf-processing-overlay hidden" aria-live="polite" aria-busy="true">
+      <div class="pdf-processing-card">
+        <div class="pdf-processing-spinner" aria-hidden="true"></div>
+        <div class="pdf-processing-title">등기부 분석 처리중</div>
+        <div class="pdf-processing-sub">PDF 권리분석 데이터를 추출하고 있습니다...</div>
+      </div>
+    </div>
+
+    <section id="settingsModal" class="settings-modal hidden" aria-hidden="true">
+      <div class="settings-dialog">
+        <div class="settings-head">
+          <h3>금리 설정</h3>
+          <button id="settingsCloseBtn" class="settings-close-btn">닫기</button>
+        </div>
+        <p class="settings-desc">월별 금리를 저장하면 8개 케이스 리포트에 즉시 반영됩니다.</p>
+
+        <div class="settings-grid two">
+          <label class="field">
+            <span>버전명</span>
+            <input id="rateVersionName" placeholder="예: 2026-02 월간 금리" />
+          </label>
+          <label class="field">
+            <span>적용일</span>
+            <input id="rateEffectiveDate" type="date" />
+          </label>
+        </div>
+
+        <div class="settings-grid">
+          <div class="settings-card">
+            <h4>1금융권</h4>
+            <div class="settings-grid two">
+              <label class="field"><span>금리(%)</span><input id="rateBank1" type="number" step="0.01" /></label>
+              <label class="field"><span>DSR(%)</span><input id="dsrBank1" type="number" step="0.1" /></label>
+            </div>
+            <label class="field"><span>금융사 추천</span><input id="rateBank1Recommendation" placeholder="예: 국민은행, 신한은행" /></label>
+          </div>
+          <div class="settings-card">
+            <h4>2금융권</h4>
+            <div class="settings-grid two">
+              <label class="field"><span>금리(%)</span><input id="rateBank2" type="number" step="0.01" /></label>
+              <label class="field"><span>DSR(%)</span><input id="dsrBank2" type="number" step="0.1" /></label>
+            </div>
+            <label class="field"><span>금융사 추천</span><input id="rateBank2Recommendation" placeholder="예: 단위농협, 신협" /></label>
+          </div>
+          <div class="settings-card">
+            <h4>상호금융(새마을,신협,농협,수협)-사업자대출</h4>
+            <label class="field"><span>금리(%)</span><input id="rateMutual" type="number" step="0.01" /></label>
+            <label class="field"><span>금융사 추천</span><input id="rateMutualRecommendation" placeholder="예: 동수원새마을금고" /></label>
+          </div>
+          <div class="settings-card">
+            <h4>저축은행 & 캐피탈</h4>
+            <label class="field"><span>통합 금리(%)</span><input id="rateSavingsCapital" type="number" step="0.01" /></label>
+            <label class="field"><span>금융사 추천</span><input id="rateSavingsRecommendation" placeholder="예: OSB저축은행, JB우리캐피탈" /></label>
+          </div>
+          <div class="settings-card">
+            <h4>특이사항</h4>
+            <label class="field">
+              <span>특이사항1</span>
+              <input id="rateSpecialNote1" placeholder="예: 2금융 특판 3.9% 한시 적용" />
+            </label>
+            <label class="field">
+              <span>특이사항2</span>
+              <input id="rateSpecialNote2" placeholder="예: 신규 규정 2026-03 반영 예정" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-actions">
+          <button id="settingsSaveBtn" class="action-btn navy">금리 저장</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="ruleSettingsModal" class="settings-modal hidden" aria-hidden="true">
+      <div class="settings-dialog">
+        <div class="settings-head">
+          <h3>24케이스 규칙표 설정</h3>
+          <button id="ruleSettingsCloseBtn" class="settings-close-btn">닫기</button>
+        </div>
+        <p class="settings-desc">
+          기본 규칙(지역[A/B/C] × 대출유형[6개])과 추가 케이스(전세·사업자)를 함께 관리합니다. 저장 후 즉시 리포트 계산에 반영됩니다.
+        </p>
+
+        <div class="rule-table-wrap">
+          <table class="rule-table">
+            <thead>
+              <tr>
+                <th>대출유형</th>
+                <th>지역</th>
+                <th>mode</th>
+                <th>LTV%</th>
+                <th>단일상한(만원)</th>
+                <th>임계KB(만원)</th>
+                <th>상한1(만원)</th>
+                <th>상한2(만원)</th>
+                <th>상한3(만원)</th>
+                <th>DSR1</th>
+                <th>DSR2</th>
+                <th>특이사항1</th>
+                <th>특이사항2</th>
+                <th>특이사항3</th>
+                <th>특이사항4</th>
+              </tr>
+            </thead>
+            <tbody id="ruleSettingsTableBody"></tbody>
+          </table>
+        </div>
+
+        <p class="settings-desc" style="margin-top: 12px;">
+          추가 케이스 규칙표 (전세퇴거/사업자 옵션별 계산식)
+        </p>
+        <div class="rule-table-wrap">
+          <table class="rule-table extra-rule-table">
+            <thead>
+              <tr>
+                <th>케이스</th>
+                <th>규제LTV%</th>
+                <th>비규제LTV%</th>
+                <th>상호LTV%</th>
+                <th>저축LTV%</th>
+                <th>차감기준</th>
+                <th>이자기준</th>
+                <th>DSR1</th>
+                <th>DSR2</th>
+                <th>특이사항1</th>
+                <th>특이사항2</th>
+                <th>특이사항3</th>
+                <th>특이사항4</th>
+              </tr>
+            </thead>
+            <tbody id="ruleExtraSettingsTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="settings-actions rule-settings-actions">
+          <button id="ruleSettingsResetBtn" class="action-btn yellow">기본값 복원</button>
+          <button id="ruleSettingsSaveBtn" class="action-btn navy">규칙표 저장</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="inquiryModal" class="inquiry-modal hidden" aria-hidden="true">
+      <div class="inquiry-dialog">
+        <div class="inquiry-head">
+          <h3>대출 전문가 문의 접수</h3>
+          <button id="inquiryCloseBtn" class="settings-close-btn">닫기</button>
+        </div>
+        <p class="inquiry-desc">아래 정보를 남기면 관리자 페이지에 문의가 저장됩니다.</p>
+
+        <label class="field">
+          <span>문의자 성함</span>
+          <input id="inquiryNameInput" placeholder="예: 홍길동" maxlength="24" />
+        </label>
+
+        <label class="field">
+          <span>연락처</span>
+          <input id="inquiryPhoneInput" placeholder="예: 010-1234-5678" inputmode="numeric" maxlength="13" />
+        </label>
+
+        <label class="field">
+          <span>대출유형</span>
+          <select id="inquiryLoanTypeSelect"></select>
+        </label>
+
+        <label class="field">
+          <span>문의사항</span>
+          <textarea id="inquiryMessageInput" placeholder="문의사항을 입력해 주세요." maxlength="1200"></textarea>
+        </label>
+
+        <button id="inquirySubmitBtn" class="inquiry-submit-btn cta-attention">대출비서 대출전문가 문의하기</button>
+      </div>
+    </section>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

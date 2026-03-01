@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>담백스퀘어 대출비서 Pro</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Pretendard', sans-serif; background-color: #f0f2f5; color: #191f28; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: #ccd3db; border-radius: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        .toss-card { background: #ffffff; border-radius: 24px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04); border: 1px solid #e5e8eb; }
+        .input-toss { width: 100%; padding: 10px; background-color: #f9fafb; border: 1px solid #e5e8eb; border-radius: 8px; font-size: 13px; font-weight: 600; color: #333d4b; text-align: right; transition: all 0.2s; }
+        .input-toss:focus { background-color: #ffffff; border-color: #3182f6; outline: none; }
+        .input-readonly { background-color: #f2f4f6; color: #3182f6; cursor: default; }
+        .btn-primary { background: #3182f6; color: white; border-radius: 12px; font-weight: 700; transition: background 0.2s; }
+        .btn-primary:hover { background: #1b64da; }
+        
+        .prose { max-width: none; color: #333d4b; font-family: 'Pretendard', sans-serif; line-height: 1.7; }
+        .prose strong { color: #3182f6; font-weight: 800; }
+        
+        .auto-filled { animation: flash-blue 1.5s ease-out; border-color: #3182f6; background-color: #e8f3ff; }
+        @keyframes flash-blue { 0% { background-color: #ffffd0; } 100% { background-color: #f9fafb; } }
+        .drag-over { border-color: #3182f6 !important; background-color: #e8f3ff !important; color: #3182f6 !important; }
+
+        .history-item { cursor: pointer; padding: 12px; border-radius: 12px; transition: all 0.2s; border: 1px solid transparent; }
+        .history-item:hover { background-color: #f2f4f6; }
+    </style>
+</head>
+<body class="min-h-screen flex p-4 gap-6 items-start"> 
+    
+    <aside class="w-64 bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col hidden lg:flex sticky top-4" style="height: calc(100vh - 2rem);">
+        <div class="p-5 border-b border-gray-100 flex justify-between items-center flex-none">
+            <h2 class="font-bold text-gray-800"><i class="fa-solid fa-clock-rotate-left mr-2 text-blue-600"></i>최근 저장데이터</h2>
+            <button onclick="clearHistory()" class="text-xs text-gray-400 hover:text-red-500">지우기</button>
+        </div>
+        <div id="historyList" class="flex-1 overflow-y-auto p-3 space-y-1" style="scroll-behavior: smooth;">
+            <div class="text-center text-gray-400 text-xs py-10">기록이 없습니다.</div>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col min-w-0">
+        <header class="flex justify-between items-center mb-6 px-2">
+            <div class="flex items-center gap-2">
+                <h1 class="text-2xl font-bold tracking-tight text-[#191f28]"><i class="fa-solid fa-building-columns text-blue-600 mr-2"></i>대출비서 Pro</h1>
+            </div>
+            <div><span class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold">● Gems 연동 모드</span></div>
+        </header>
+
+        <div class="flex flex-col xl:flex-row gap-6 mb-8">
+            <section class="w-full xl:w-5/12 flex flex-col toss-card overflow-hidden h-[780px]">
+                <div class="p-5 border-b border-gray-100">
+                    <h2 class="text-base font-bold mb-3">부동산 주소 검색 (동호수 포함)</h2>
+                    <div class="flex gap-2 mb-3">
+                        <input type="text" id="addrInput" class="input-toss text-left" placeholder="예: 신월동 1077 211동 804호" onkeypress="if(event.keyCode==13) searchAddr()">
+                        <button onclick="searchAddr()" class="btn-primary px-5 py-2 whitespace-nowrap">조회</button>
+                    </div>
+                    
+                    <div id="dropZone" class="relative w-full h-80 border-2 border-dashed border-gray-300 rounded-xl text-gray-400 hover:border-blue-400 hover:text-blue-500 transition flex flex-col items-center justify-center cursor-pointer bg-gray-50"
+                         onclick="document.getElementById('pdfUploadInput').click()">
+                        <input type="file" id="pdfUploadInput" accept=".pdf" class="hidden" onchange="handleFileUpload(this.files)">
+                        <i class="fa-solid fa-cloud-arrow-up text-5xl mb-4 text-blue-300"></i>
+                        <span class="text-xl font-bold">PDF 파일 업로드</span>
+                        <span class="text-sm text-gray-400 mt-2">클릭하거나 파일을 이곳으로 드래그하세요</span>
+                    </div>
+                </div>
+
+                <div id="listArea" class="flex-1 overflow-y-auto p-4 space-y-2 relative bg-gray-50">
+                    <div class="h-full flex flex-col items-center justify-center text-gray-400 absolute inset-0"><p>주소를 조회하거나 PDF를 업로드하세요.</p></div>
+                </div>
+
+                <div id="pdfControlPanel" class="hidden p-4 bg-white border-t border-gray-100 grid grid-cols-2 gap-3">
+                    <button onclick="openPdfViewer()" class="py-3 rounded-xl bg-gray-100 hover:bg-gray-200 font-bold text-gray-700 text-sm"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> 바로 열기(팝업)</button>
+                    <button onclick="savePdfAsCustom()" class="py-3 rounded-xl bg-blue-600 hover:bg-blue-700 font-bold text-white text-sm"><i class="fa-solid fa-download mr-1"></i> PDF 저장</button>
+                </div>
+            </section>
+
+            <section class="w-full xl:w-7/12 flex flex-col toss-card overflow-hidden h-[780px]">
+                <div class="p-5 border-b border-gray-100 bg-white z-10 flex justify-between items-center">
+                    <h2 class="text-base font-bold">권리 분석 데이터 입력</h2>
+                    <div class="flex gap-2">
+                        <button onclick="resetFormData()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold px-4 py-2 rounded-xl shadow-sm transition flex items-center text-sm">
+                            <i class="fa-solid fa-rotate-left mr-2"></i> 정보 초기화
+                        </button>
+                        <button onclick="openKBLand()" class="bg-yellow-400 hover:bg-yellow-500 text-black font-bold px-5 py-3 rounded-xl shadow-md transition flex items-center text-sm transform hover:scale-105">
+                            <i class="fa-solid fa-mobile-screen-button mr-2 text-lg"></i> KB시세 팝업
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="flex-1 overflow-y-auto p-6 space-y-6 bg-white">
+                    <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 shadow-sm">
+                        <div class="grid grid-cols-12 gap-2 text-sm items-start">
+                            <div class="col-span-2 font-bold text-gray-600 mt-0.5">소유자:</div>
+                            <div class="col-span-10 font-bold text-blue-600 text-lg leading-none" id="displayOwner">-</div>
+                            <div class="col-span-2 font-bold text-gray-600 mt-0.5">물건지:</div>
+                            <div class="col-span-10 text-gray-800 break-keep font-medium leading-relaxed" id="displayAddress">-</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-600 mb-2">전용면적 <span class="text-green-500 text-xs">(자동)</span></label>
+                            <div class="relative">
+                                <input type="text" id="areaInput" class="input-toss text-lg text-gray-700" placeholder="00.00">
+                                <span class="absolute right-4 top-3.5 text-gray-400 text-sm">㎡</span>
+                            </div>
+                            <div class="mt-4">
+                                <label class="block text-sm font-bold text-gray-600 mb-2">의뢰자</label>
+                                <input type="text" id="clientName" class="input-toss text-lg text-gray-700" placeholder="의뢰자명 입력">
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-end mb-2">
+                                <label class="block text-sm font-bold text-gray-600">KB 시세 <span class="text-blue-500 text-xs">(필수)</span></label>
+                                <span id="kbKoreanText" class="text-xs text-blue-600 font-bold"></span>
+                            </div>
+                            <div class="relative">
+                                <input type="text" id="kbPrice" class="input-toss text-lg text-blue-600 border-blue-100 bg-blue-50" placeholder="0" onkeyup="formatMoney(this); updateKoreanMoney(this)">
+                                <span class="absolute right-4 top-3.5 text-gray-400 text-sm">만원</span>
+                            </div>
+                            <div class="mt-4">
+                                <label class="block text-sm font-bold text-gray-600 mb-2">지역구분</label>
+                                <div class="flex gap-2">
+                                    <button type="button" onclick="selectRegion('A')" id="regionBtnA" class="flex-1 px-4 py-2 rounded-lg border-2 border-gray-300 bg-white text-gray-700 font-bold hover:bg-gray-50 transition text-sm">
+                                        [A] 투기과열
+                                    </button>
+                                    <button type="button" onclick="selectRegion('B')" id="regionBtnB" class="flex-1 px-4 py-2 rounded-lg border-2 border-gray-300 bg-white text-gray-700 font-bold hover:bg-gray-50 transition text-sm">
+                                        [B] 수도권
+                                    </button>
+                                    <button type="button" onclick="selectRegion('C')" id="regionBtnC" class="flex-1 px-4 py-2 rounded-lg border-2 border-gray-300 bg-white text-gray-700 font-bold hover:bg-gray-50 transition text-sm">
+                                        [C] 지방
+                                    </button>
+                                </div>
+                                <input type="hidden" id="regionType" value="">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="gapguSection" class="hidden">
+                        <div class="flex justify-between items-end mb-2">
+                            <label class="block text-sm font-bold text-red-600">
+                                <i class="fa-solid fa-triangle-exclamation mr-1"></i>특이사항 (갑구)
+                            </label>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded-xl border border-red-200">
+                            <ul id="gapguList" class="space-y-2"></ul>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-end mb-2">
+                            <label class="block text-sm font-bold text-gray-600">기대출 상세 내역 <span class="text-green-500 text-xs font-normal">(요약표 기반 최신반영)</span></label>
+                            <span class="text-xs text-gray-400">단위: 만원</span>
+                        </div>
+                        <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                            <div class="grid grid-cols-12 gap-2 mb-2 text-xs text-gray-500 text-center font-bold">
+                                <div class="col-span-1">순위</div><div class="col-span-3">근저당권자</div><div class="col-span-3">채권최고액</div><div class="col-span-2">설정비(%)</div><div class="col-span-3">대출원금</div>
+                            </div>
+                            <div id="loanInputs">
+                                <div class="grid grid-cols-12 gap-2 mb-2 items-center"><div class="col-span-1 text-center font-bold text-sm">1순위</div><div class="col-span-3"><input type="text" id="bank1" class="input-toss bg-white text-center" placeholder="권리자"></div><div class="col-span-3"><input type="text" id="bond1" class="input-toss bg-white" placeholder="0" onkeyup="formatMoney(this); autoCalcPrincipal(1, true)"></div><div class="col-span-2"><input type="number" id="ratio1" class="input-toss bg-white text-center" value="120" onchange="autoCalcPrincipal(1, false)"></div><div class="col-span-3"><input type="text" id="principal1" class="input-toss input-readonly" placeholder="0" readonly></div></div>
+                                <div class="grid grid-cols-12 gap-2 mb-2 items-center"><div class="col-span-1 text-center font-bold text-sm">2순위</div><div class="col-span-3"><input type="text" id="bank2" class="input-toss bg-white text-center" placeholder="권리자"></div><div class="col-span-3"><input type="text" id="bond2" class="input-toss bg-white" placeholder="0" onkeyup="formatMoney(this); autoCalcPrincipal(2, true)"></div><div class="col-span-2"><input type="number" id="ratio2" class="input-toss bg-white text-center" value="120" onchange="autoCalcPrincipal(2, false)"></div><div class="col-span-3"><input type="text" id="principal2" class="input-toss input-readonly" placeholder="0" readonly></div></div>
+                                <div class="grid grid-cols-12 gap-2 mb-2 items-center"><div class="col-span-1 text-center font-bold text-sm">3순위</div><div class="col-span-3"><input type="text" id="bank3" class="input-toss bg-white text-center" placeholder="권리자"></div><div class="col-span-3"><input type="text" id="bond3" class="input-toss bg-white" placeholder="0" onkeyup="formatMoney(this); autoCalcPrincipal(3, true)"></div><div class="col-span-2"><input type="number" id="ratio3" class="input-toss bg-white text-center" value="120" onchange="autoCalcPrincipal(3, false)"></div><div class="col-span-3"><input type="text" id="principal3" class="input-toss input-readonly" placeholder="0" readonly></div></div>
+                                <div class="grid grid-cols-12 gap-2 mb-2 items-center"><div class="col-span-1 text-center font-bold text-sm">4순위</div><div class="col-span-3"><input type="text" id="bank4" class="input-toss bg-white text-center" placeholder="권리자"></div><div class="col-span-3"><input type="text" id="bond4" class="input-toss bg-white" placeholder="0" onkeyup="formatMoney(this); autoCalcPrincipal(4, true)"></div><div class="col-span-2"><input type="number" id="ratio4" class="input-toss bg-white text-center" value="120" onchange="autoCalcPrincipal(4, false)"></div><div class="col-span-3"><input type="text" id="principal4" class="input-toss input-readonly" placeholder="0" readonly></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="p-4 bg-white border-t border-gray-100 mt-auto flex flex-col gap-3">
+                    <button onclick="generateReport()" class="w-full bg-blue-600 text-white py-4 rounded-xl font-bold text-lg hover:bg-blue-700 shadow-lg transition flex justify-center items-center gap-2">
+                        <i class="fa-solid fa-file-invoice-dollar"></i> 리포트 생성 (자동 분석)
+                    </button>
+                    <button onclick="copyDataForGems()" class="w-full bg-green-600 text-white py-4 rounded-xl font-bold text-lg hover:bg-green-700 shadow-lg transition flex justify-center items-center gap-2">
+                        <i class="fa-solid fa-copy"></i> AI 분석 데이터 복사 (Gems 전용)
+                    </button>
+                    <button onclick="openGemsWindow()" class="w-full bg-[#f04452] text-white py-4 rounded-xl font-bold text-lg hover:bg-[#d93a47] shadow-lg transition flex justify-center items-center gap-2">
+                        <i class="fa-solid fa-robot"></i> 대출비서 AI (Gems 열기)
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <section id="reportSection" class="mb-20">
+            <div class="report-container relative toss-card p-8 min-h-[300px]">
+                <div class="flex justify-between items-center border-b border-gray-200 pb-4 mb-6">
+                    <h2 class="text-2xl font-extrabold text-[#191f28]"><i class="fa-solid fa-file-invoice-dollar text-blue-600 mr-2"></i>AI 분석 리포트</h2>
+                    <div class="flex gap-2">
+                        <button onclick="shareReport()" id="shareReportBtn" class="hidden bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-bold text-sm transition">
+                            <i class="fa-solid fa-share-nodes mr-2"></i> 공유하기
+                        </button>
+                        <button onclick="saveReport()" id="saveReportBtn" class="hidden bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold text-sm transition">
+                            <i class="fa-solid fa-floppy-disk mr-2"></i> 저장하기
+                        </button>
+                        <button onclick="copyReport()" id="copyReportBtn" class="hidden bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg font-bold text-sm transition">
+                            <i class="fa-solid fa-copy mr-2"></i> 복사
+                        </button>
+                    </div>
+                </div>
+                <div id="aiReportContent" class="prose">
+                    <div class="bg-blue-50 p-6 rounded-2xl border border-blue-100">
+                        <p class="text-lg font-bold text-blue-800 mb-4"><i class="fa-solid fa-circle-info mr-2"></i>리포트 생성 방법</p>
+                        <ol class="space-y-3 text-blue-700 font-medium">
+                            <li>1. 상단의 정보를 모두 입력하세요 (KB 시세 필수)</li>
+                            <li>2. <span class="text-green-700 font-bold">[리포트 생성 (자동 분석)]</span> 버튼을 클릭하세요</li>
+                            <li>3. AI가 자동으로 분석한 리포트가 아래에 표시됩니다</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let globalPdfBlob = null;
+        let globalPdfHex = "";
+        let globalRegistryData = null; 
+        let globalPdfText = "";        
+        let globalOwnerName = "고객"; 
+        let globalAddress = ""; 
+
+        window.addEventListener('DOMContentLoaded', loadSidebarHistory);
+
+        const dropZone = document.getElementById('dropZone');
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.classList.remove('drag-over'); });
+        dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('drag-over'); handleFileUpload(e.dataTransfer.files); });
+
+        async function searchAddr() {
+            const addr = document.getElementById('addrInput').value;
+            if(!addr) return alert('주소를 입력하세요.');
+            globalAddress = extractCleanAddress(addr);
+            const area = document.getElementById('listArea');
+            area.innerHTML = '<div class="h-full flex flex-col items-center justify-center"><i class="fa-solid fa-spinner fa-spin text-2xl text-blue-500"></i></div>';
+            try {
+                const res = await fetch('/api/search', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ address: addr }) });
+                const data = await res.json();
+                renderList(data.list || []);
+            } catch(e) { area.innerHTML = '<p class="text-center mt-10 text-red-500">오류 발생</p>'; }
+        }
+
+        function renderList(list) {
+            const area = document.getElementById('listArea');
+            area.innerHTML = '';
+            if(!list || list.length === 0) { area.innerHTML = '<p class="text-center mt-10 text-gray-400">결과가 없습니다.</p>'; return; }
+            list.forEach(item => {
+                const addr = item.addr || item.roadAddr || item.simpleAddress || "주소없음";
+                const owner = item.ownerNm || item.소유자 || "미표기";
+                const uniqNo = item.uniqueNo || item.uniqNo || item.부동산고유번호;
+                const div = document.createElement('div');
+                div.className = "bg-white p-4 border rounded-lg hover:border-blue-500 cursor-pointer flex justify-between items-center shadow-sm transition-all";
+                div.innerHTML = `
+                    <div class="overflow-hidden mr-2 flex-1">
+                        <div class="text-sm font-medium text-gray-500 truncate mb-1">${addr}</div>
+                        <div class="flex flex-col">
+                            <span class="text-2xl font-extrabold text-blue-700 tracking-tight">${owner}</span>
+                            <span class="text-xs text-gray-400 mt-1">고유번호: ${uniqNo}</span>
+                        </div>
+                    </div>
+                    <button onclick="globalOwnerName='${owner}'; issueDoc('${uniqNo}')" 
+                            class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-xl text-lg font-bold whitespace-nowrap shadow-md transition-all transform active:scale-95">
+                        선택
+                    </button>
+                `;
+                area.appendChild(div);
+            });
+        }
+
+        async function issueDoc(uniqNo) {
+            if(!confirm("선택한 등기를 발급(포인트차감) 하시겠습니까?")) return;
+            
+            const loadingOverlay = document.createElement('div');
+            loadingOverlay.id = 'loadingOverlay';
+            loadingOverlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.75); z-index: 99999; display: flex; align-items: center; justify-content: center; flex-direction: column;';
+            loadingOverlay.innerHTML = '<div style="background: white; padding: 40px 60px; border-radius: 20px; text-align: center; box-shadow: 0 8px 32px rgba(0,0,0,0.4); min-width: 300px;"><i class="fa-solid fa-spinner fa-spin" style="font-size: 48px; color: #3182f6; margin-bottom: 20px; display: block;"></i><div style="font-size: 20px; font-weight: 700; color: #333d4b; margin-bottom: 8px;">등기부 열람 및 권리 분석중...</div><div style="font-size: 14px; color: #666;">잠시만 기다려주세요</div></div>';
+            document.body.appendChild(loadingOverlay);
+            
+            await new Promise(resolve => setTimeout(resolve, 100));
+            
+            try {
+                const res = await fetch('/api/issue', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ uniqNo: uniqNo }) });
+                const data = await res.json();
+                if(data.success) {
+                    const bytes = new Uint8Array(data.pdfHex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
+                    globalPdfBlob = new Blob([bytes], {type: 'application/pdf'});
+                    globalPdfHex = data.pdfHex;
+                    globalRegistryData = data.info;
+                    document.getElementById('pdfControlPanel').classList.remove('hidden');
+                    const pdf = await pdfjsLib.getDocument(bytes.buffer).promise;
+                    let fullText = "";
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const textContent = await page.getTextContent();
+                        fullText += textContent.items.map(item => item.str).join(" ") + "\n";
+                    }
+                    globalPdfText = fullText;
+                    if (data.parsedArea) {
+                        const areaInput = document.getElementById('areaInput');
+                        areaInput.value = data.parsedArea;
+                        areaInput.classList.add('auto-filled'); 
+                        setTimeout(() => areaInput.classList.remove('auto-filled'), 1500);
+                    }
+                    await parsePdfAndAutoFill(fullText);
+                    if (loadingOverlay && loadingOverlay.parentNode) {
+                        loadingOverlay.parentNode.removeChild(loadingOverlay);
+                    }
+                    alert(`✅ 발급 완료!`);
+                } else { 
+                    if (loadingOverlay && loadingOverlay.parentNode) {
+                        loadingOverlay.parentNode.removeChild(loadingOverlay);
+                    }
+                    alert("실패: " + data.msg); 
+                }
+            } catch(e) { 
+                if (loadingOverlay && loadingOverlay.parentNode) {
+                    loadingOverlay.parentNode.removeChild(loadingOverlay);
+                }
+                console.error(e); 
+                alert("오류 발생"); 
+            }
+        }
+
+        async function handleFileUpload(files) {
+            if (files.length === 0) return;
+            const file = files[0];
+            try {
+                if (!file.name.toLowerCase().endsWith('.pdf')) {
+                    alert('PDF 파일만 업로드할 수 있습니다.');
+                    return;
+                }
+
+                if (file.size > 30 * 1024 * 1024) {
+                    alert('파일 크기는 30MB 이하만 업로드 가능합니다.');
+                    return;
+                }
+
+                const formData = new FormData();
+                formData.append('pdf', file);
+
+                const uploadRes = await fetch('/api/upload-pdf', {
+                    method: 'POST',
+                    body: formData
+                });
+                const uploadData = await uploadRes.json();
+                if (!uploadRes.ok || !uploadData.success) {
+                    throw new Error(uploadData.msg || '업로드 실패');
+                }
+
+                globalPdfHex = uploadData.pdfHex || '';
+                const bytes = hexToUint8Array(globalPdfHex);
+                if (!bytes.length) {
+                    throw new Error('업로드된 PDF 데이터를 읽을 수 없습니다.');
+                }
+                globalPdfBlob = new Blob([bytes], { type: 'application/pdf' });
+
+                const { fullText, pages } = await extractPdfTextFromBytes(bytes);
+                globalPdfText = fullText;
+
+                if (uploadData.parsed) {
+                    applyParsedData(uploadData.parsed);
+                } else {
+                    await parsePdfAndAutoFill(fullText);
+                }
+
+                document.getElementById('pdfControlPanel').classList.remove('hidden');
+
+                console.log('✅ PDF 업로드 완료:', {
+                    size: globalPdfBlob.size,
+                    hexLength: globalPdfHex.length,
+                    pages
+                });
+                if (uploadData.parserError) {
+                    console.warn('서버 파서 경고:', uploadData.parserError);
+                }
+
+                alert("✅ PDF 업로드 완료!");
+            } catch (e) { 
+                console.error('PDF 업로드 오류:', e);
+                alert("PDF 오류: " + e.message); 
+            }
+        }
+
+        function hexToUint8Array(hexText) {
+            const cleanHex = (hexText || '').replace(/\s/g, '');
+            if (!cleanHex || cleanHex.length % 2 !== 0) return new Uint8Array();
+            const bytes = new Uint8Array(cleanHex.length / 2);
+            for (let i = 0; i < cleanHex.length; i += 2) {
+                bytes[i / 2] = parseInt(cleanHex.substr(i, 2), 16);
+            }
+            return bytes;
+        }
+
+        async function extractPdfTextFromBytes(bytes) {
+            const pdf = await pdfjsLib.getDocument(bytes.buffer).promise;
+            let fullText = "";
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                fullText += textContent.items.map(item => item.str).join(" ") + "\n";
+            }
+            return { fullText, pages: pdf.numPages };
+        }
+
+        function formatNumberText(value) {
+            return Number(value || 0).toLocaleString('ko-KR');
+        }
+
+        function resetLoanRows() {
+            for(let i=1; i<=4; i++) {
+                document.getElementById(`bank${i}`).value = "";
+                document.getElementById(`bond${i}`).value = "";
+                document.getElementById(`ratio${i}`).value = 120;
+                document.getElementById(`principal${i}`).value = "";
+            }
+        }
+
+        function applyParsedData(parsed) {
+            if (!parsed) return;
+
+            if (parsed.owner_name) {
+                globalOwnerName = parsed.owner_name;
+                document.getElementById('displayOwner').innerText = parsed.owner_name;
+            }
+
+            if (parsed.address) {
+                document.getElementById('displayAddress').innerText = parsed.address;
+                globalAddress = extractCleanAddress(parsed.address);
+            }
+
+            if (parsed.exclusive_area) {
+                const areaInput = document.getElementById('areaInput');
+                areaInput.value = parsed.exclusive_area;
+                areaInput.classList.add('auto-filled');
+                setTimeout(() => areaInput.classList.remove('auto-filled'), 1500);
+            }
+
+            const gapguSection = document.getElementById('gapguSection');
+            const gapguList = document.getElementById('gapguList');
+            gapguList.innerHTML = "";
+            gapguSection.classList.add('hidden');
+            if (parsed.gapgu_alert) {
+                const li = document.createElement('li');
+                li.className = "text-red-600 font-bold animate-pulse";
+                li.innerText = "특이사항 압류, 가압류, 경매 등 확인필요!!";
+                gapguList.appendChild(li);
+                gapguSection.classList.remove('hidden');
+            }
+
+            if (Array.isArray(parsed.loans) && parsed.loans.length > 0) {
+                resetLoanRows();
+                parsed.loans.slice(0, 4).forEach((loan, idx) => {
+                    const i = idx + 1;
+                    const ratio = Number(loan.ratio_percent || 120);
+                    const bond = Number(loan.bond_manwon || 0);
+                    const principal = Number(loan.principal_manwon || 0);
+                    document.getElementById(`bank${i}`).value = loan.bank || `은행${i}`;
+                    document.getElementById(`bond${i}`).value = formatNumberText(bond);
+                    document.getElementById(`ratio${i}`).value = ratio;
+                    document.getElementById(`principal${i}`).value = formatNumberText(principal);
+                });
+            }
+        }
+
+        async function parsePdfAndAutoFill(fullText) {
+            try {
+                const res = await fetch('/api/parse-pdf', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        pdfHex: globalPdfHex || '',
+                        pdfText: fullText || globalPdfText || ''
+                    })
+                });
+
+                if (!res.ok) throw new Error(`파서 API 오류 (${res.status})`);
+                const data = await res.json();
+                if (!data.success || !data.parsed) throw new Error(data.msg || '파서 응답이 비어있습니다.');
+
+                applyParsedData(data.parsed);
+
+                if (data.parsed.warnings && data.parsed.warnings.length > 0) {
+                    console.warn('Python parser warnings:', data.parsed.warnings);
+                }
+            } catch (error) {
+                console.warn('Python parser fallback to JS parser:', error.message);
+                autoParseData(fullText || '');
+            }
+        }
+
+        function autoParseData(textData) {
+            // [집합건물], [건물], [토지] 모두 처리
+            let match = textData.match(/\[(?:집합건물|건물|토지)\]\s+([^\n\r]+)/);
+            if (match) {
+                const parsedAddr = match[1].split(/고유번호|표제부|1\.\s*소유지분/)[0].trim();
+                document.getElementById('displayAddress').innerText = parsedAddr;
+                globalAddress = extractCleanAddress(parsedAddr);
+            }
+            let parsedOwners = new Set();
+            const summaryIdx = textData.indexOf("주요 등기사항 요약");
+            if (summaryIdx !== -1) {
+                const summaryText = textData.substring(summaryIdx);
+                // 집합건물: 소유지분현황 섹션
+                const ownerSectionStart = summaryText.indexOf("1. 소유지분현황");
+                const ownerSectionEnd = summaryText.indexOf("2. 소유지분을", ownerSectionStart);
+                if (ownerSectionStart !== -1 && ownerSectionEnd !== -1) {
+                    const ownerSection = summaryText.substring(ownerSectionStart, ownerSectionEnd);
+                    const ownerMatches = ownerSection.matchAll(/([가-힣]{2,10})\s*\(?(?:소유자|공유자|합유자)/g);
+                    for (const m of ownerMatches) { if (!["대상", "등기", "기록", "지분"].includes(m[1].trim())) parsedOwners.add(m[1].trim()); }
+                }
+                // 건물/토지: 소유자 직접 표시 패턴
+                if (parsedOwners.size === 0) {
+                    const ownerPatterns = [
+                        /소유자\s+([가-힣]{2,10})/g,
+                        /([가-힣]{2,10})\s*소유자/g,
+                        /표제부[^\n]*소유자[^\n]*([가-힣]{2,10})/g
+                    ];
+                    for (const pattern of ownerPatterns) {
+                        const matches = summaryText.matchAll(pattern);
+                        for (const m of matches) {
+                            const name = m[1]?.trim();
+                            if (name && !["대상", "등기", "기록", "지분", "소유자"].includes(name)) {
+                                parsedOwners.add(name);
+                            }
+                        }
+                    }
+                }
+            }
+            // 표제부에서 직접 소유자 찾기 (요약이 없는 경우)
+            if (parsedOwners.size === 0) {
+                const titleSection = textData.substring(0, Math.min(2000, textData.length));
+                const directOwnerPatterns = [
+                    /소유자[^\n]*([가-힣]{2,10})/g,
+                    /([가-힣]{2,10})[^\n]*소유자/g
+                ];
+                for (const pattern of directOwnerPatterns) {
+                    const matches = titleSection.matchAll(pattern);
+                    for (const m of matches) {
+                        const name = m[1]?.trim();
+                        if (name && name.length >= 2 && name.length <= 10 && !["대상", "등기", "기록", "지분", "소유자"].includes(name)) {
+                            parsedOwners.add(name);
+                        }
+                    }
+                }
+            }
+            if (parsedOwners.size > 0) {
+                globalOwnerName = Array.from(parsedOwners).join(", ");
+                document.getElementById('displayOwner').innerText = globalOwnerName;
+            }
+            // 면적 파싱: 집합건물(전유부분), 건물/토지(면적 또는 ㎡)
+            const cleanText = textData.replace(/\s+/g, '');
+            let areaMatch = null;
+            
+            // 집합건물: 전유부분 패턴
+            const areaParts = cleanText.split('전유부분');
+            if (areaParts.length > 1) {
+                areaMatch = areaParts[1].match(/(\d+\.\d+)/);
+            }
+            
+            // 건물/토지: 면적 패턴 (예: 면적 123.45㎡ 또는 면적 123.45m²)
+            if (!areaMatch) {
+                const areaPatterns = [
+                    /면적[^\d]*(\d+\.\d+)[㎡m²]/,
+                    /(\d+\.\d+)[㎡m²]/,
+                    /면적[^\d]*(\d+\.\d+)/,
+                    /(\d+\.\d+)\s*㎡/,
+                    /(\d+\.\d+)\s*m²/
+                ];
+                for (const pattern of areaPatterns) {
+                    areaMatch = textData.match(pattern);
+                    if (areaMatch) break;
+                }
+            }
+            
+            if (areaMatch) {
+                document.getElementById('areaInput').value = areaMatch[1];
+            }
+            const gapguSection = document.getElementById('gapguSection');
+            const gapguList = document.getElementById('gapguList');
+            gapguList.innerHTML = "";
+            gapguSection.classList.add('hidden');
+            if (summaryIdx !== -1) {
+                const startKeyword = "2. 소유지분을 제외한 소유권에 관한 사항";
+                const startPos = textData.indexOf(startKeyword, summaryIdx);
+                if (startPos !== -1) {
+                    const sectionText = textData.substring(startPos, textData.indexOf("3. (근)저당권", startPos));
+                    if (!sectionText.replace(/\s+/g, "").includes("기록사항없음")) {
+                        const li = document.createElement('li');
+                        li.className = "text-red-600 font-bold animate-pulse";
+                        li.innerText = "특이사항 압류, 가압류, 경매 등 확인필요!!";
+                        gapguList.appendChild(li);
+                        gapguSection.classList.remove('hidden');
+                    }
+                }
+            }
+            let loansMap = new Map();
+            if (summaryIdx !== -1) {
+                let summarySection = textData.substring(summaryIdx);
+                const mortgageStart = summarySection.indexOf("3. (근)저당권");
+                if (mortgageStart !== -1) {
+                    const targetSection = summarySection.substring(mortgageStart).replace(/\n/g, " ");
+                    // 먼저 모든 순위번호 항목을 찾습니다 (금액 유무와 관계없이) - 임차권설정도 포함
+                    const rankRegex = /(\d+(?:-\d+)?)\s+(근저당권설정|근저당권변경|근저당권이전|근저당권말소|전세권설정|임차권설정)/g;
+                    const rankMatches = [];
+                    let rankMatch;
+                    while ((rankMatch = rankRegex.exec(targetSection)) !== null) {
+                        rankMatches.push({
+                            fullRank: rankMatch[1],
+                            baseRank: rankMatch[1].split('-')[0],
+                            type: rankMatch[2],
+                            index: rankMatch.index
+                        });
+                    }
+                    // 각 순위번호에 대해 금액과 근저당권자(또는 임차권자)를 찾습니다
+                    for (const rankInfo of rankMatches) {
+                        const baseRank = rankInfo.baseRank;
+                        const isLease = rankInfo.type === "임차권설정";
+                        let entry = loansMap.get(baseRank) || { amount: 0, holder: "", rank: parseInt(baseRank), isLease: isLease };
+                        entry.isLease = isLease; // 임차권 여부 설정
+                        
+                        // 해당 항목의 텍스트 범위 찾기 (다음 순위번호까지 또는 300자)
+                        const nextIndex = rankMatches.findIndex(m => m.index > rankInfo.index);
+                        const endIndex = nextIndex !== -1 ? rankMatches[nextIndex].index : rankInfo.index + 300;
+                        const itemText = targetSection.substring(rankInfo.index, endIndex);
+                        
+                        // 금액 찾기 (임차권인 경우 임차보증금 우선, 그 외는 일반 금액 패턴)
+                        let amountMatch = null;
+                        if (isLease) {
+                            // 임차권인 경우: "임차보증금 금 21,000원" 또는 "보증금 금 21,000원" 패턴 우선
+                            amountMatch = itemText.match(/(?:임차보증금|보증금)\s*금\s*([0-9,]+)\s*원/i);
+                            if (!amountMatch) {
+                                // 일반 금액 패턴
+                                amountMatch = itemText.match(/금\s*([0-9,]+)\s*원/);
+                            }
+                        } else {
+                            // 근저당권인 경우: 일반 금액 패턴
+                            amountMatch = itemText.match(/금\s*([0-9,]+)\s*원/);
+                        }
+                        if (amountMatch) {
+                            const amt = parseInt(amountMatch[1].replace(/,/g, ''));
+                            entry.amount = amt; // 같은 baseRank의 경우 나중 값으로 덮어씀
+                        }
+                        
+                        if (isLease) {
+                            // 임차권자인 경우
+                            // 임차권자 다음에 나오는 이름 추출 (다양한 패턴 고려)
+                            let tenantMatch = itemText.match(/임차권자\s+([^\d\[\]\(\)]+?)(?:\s*\[참\s*고\s*사\s*항\]|\s*\[참고사항\]|\s+보증금|\s+임차보증금|\s+금\s*\d|\s+\d|$)/i);
+                            if (!tenantMatch) {
+                                // 다른 패턴 시도: 임차권자 다음 단어 추출
+                                tenantMatch = itemText.match(/임차권자\s+([가-힣\s]+?)(?:\s|$)/);
+                            }
+                            if (tenantMatch) {
+                                let tenant = tenantMatch[1].trim();
+                                // '[참 고 사 항]' 또는 '[참고사항]' 이후의 모든 내용 제거
+                                tenant = tenant.replace(/\s*\[\s*참\s*고\s*사\s*항\s*\].*$/i, '');
+                                tenant = tenant.replace(/\s*\[\s*참고사항\s*\].*$/i, '');
+                                // 숫자로 시작하는 부분 제거
+                                tenant = tenant.replace(/\s+\d+.*$/, '');
+                                // 괄호 안의 내용 제거
+                                tenant = tenant.replace(/\s*\([^)]*\).*$/, '');
+                                // "보증금", "임차보증금", "금" 등 키워드 이후 제거
+                                tenant = tenant.replace(/\s+(보증금|임차보증금|금).*$/i, '');
+                                // 공백 정리
+                                tenant = tenant.replace(/\s+/g, ' ').trim();
+                                // [임차권자] 접두사 추가
+                                if (tenant) {
+                                    entry.holder = "[임차권자] " + tenant;
+                                }
+                            }
+                        } else {
+                            // 근저당권자 찾기 (같은 baseRank의 경우 나중 값으로 덮어씀)
+                            // '[참 고 사 항]' 또는 '[참고사항]' 이전까지만 추출하도록 수정
+                            const holderMatch = itemText.match(/근저당권자\s+([^\d]+?)(?:\s*\[참\s*고\s*사\s*항\]|\s*\[참고사항\]|\s+\d|임현아|제\d|채무자|$)/i);
+                            if (holderMatch) {
+                                // 숫자, 사업자등록번호 패턴, 주소 관련 키워드가 나오기 전까지만 추출
+                                let holder = holderMatch[1].trim();
+                                // '[참 고 사 항]' 또는 '[참고사항]' 이후의 모든 내용 제거 (다양한 공백 패턴 처리)
+                                holder = holder.replace(/\s*\[\s*참\s*고\s*사\s*항\s*\].*$/i, '');
+                                holder = holder.replace(/\s*\[\s*참고사항\s*\].*$/i, '');
+                                // 숫자로 시작하는 부분 제거 (사업자등록번호 등)
+                                holder = holder.replace(/\s+\d+.*$/, '');
+                                // 괄호 안의 내용 제거 (주소 등)
+                                holder = holder.replace(/\s*\([^)]*\).*$/, '');
+                                // 공백 정리
+                                holder = holder.replace(/\s+/g, ' ').trim();
+                                entry.holder = holder;
+                            }
+                        }
+                        
+                        // 순위번호 저장 (같은 baseRank의 경우 유지)
+                        if (!entry.rank) {
+                            entry.rank = parseInt(baseRank);
+                        }
+                        
+                        loansMap.set(baseRank, entry);
+                    }
+                }
+                
+                // 임차권 정보 추출 추가
+                const leaseStart = summarySection.indexOf("4. 임차권");
+                if (leaseStart !== -1) {
+                    const leaseSection = summarySection.substring(leaseStart).replace(/\n/g, " ");
+                    // 기존 근저당권의 최대 순위번호 찾기 (임차권 순위번호가 없을 경우 사용)
+                    let maxRank = 0;
+                    for (const [rank, entry] of loansMap.entries()) {
+                        const rankNum = parseInt(rank);
+                        if (rankNum > maxRank && rankNum < 999) {
+                            maxRank = rankNum;
+                        }
+                    }
+                    
+                    // 임차권 설정 항목 찾기 (순위번호가 있을 수도 있고 없을 수도 있음)
+                    const leaseRegex = /(?:(\d+(?:-\d+)?)\s+)?임차권설정/g;
+                    const leaseMatches = [];
+                    let leaseMatch;
+                    while ((leaseMatch = leaseRegex.exec(leaseSection)) !== null) {
+                        const rank = leaseMatch[1] ? leaseMatch[1].split('-')[0] : String(maxRank + 1);
+                        leaseMatches.push({
+                            rank: rank,
+                            index: leaseMatch.index
+                        });
+                    }
+                    
+                    // 각 임차권 항목에 대해 임차권자와 보증금을 찾습니다
+                    for (const leaseInfo of leaseMatches) {
+                        const baseRank = leaseInfo.rank;
+                        // 다음 임차권 항목까지 또는 500자 범위 내에서 찾기
+                        const nextIndex = leaseMatches.findIndex(m => m.index > leaseInfo.index);
+                        const endIndex = nextIndex !== -1 ? leaseMatches[nextIndex].index : leaseInfo.index + 500;
+                        const itemText = leaseSection.substring(leaseInfo.index, endIndex);
+                        
+                        // 임차권자 찾기 (개선된 패턴)
+                        let tenantMatch = itemText.match(/임차권자\s+([^\d\[\]\(\)]+?)(?:\s*\[참\s*고\s*사\s*항\]|\s*\[참고사항\]|\s+보증금|\s+임차보증금|\s+금\s*\d|\s+\d|$)/i);
+                        if (!tenantMatch) {
+                            // 다른 패턴 시도: 임차권자 다음 단어 추출
+                            tenantMatch = itemText.match(/임차권자\s+([가-힣\s]+?)(?:\s|$)/);
+                        }
+                        if (tenantMatch) {
+                            let tenant = tenantMatch[1].trim();
+                            // '[참 고 사 항]' 또는 '[참고사항]' 이후의 모든 내용 제거
+                            tenant = tenant.replace(/\s*\[\s*참\s*고\s*사\s*항\s*\].*$/i, '');
+                            tenant = tenant.replace(/\s*\[\s*참고사항\s*\].*$/i, '');
+                            // 숫자로 시작하는 부분 제거
+                            tenant = tenant.replace(/\s+\d+.*$/, '');
+                            // 괄호 안의 내용 제거
+                            tenant = tenant.replace(/\s*\([^)]*\).*$/, '');
+                            // "보증금", "임차보증금", "금" 등 키워드 이후 제거
+                            tenant = tenant.replace(/\s+(보증금|임차보증금|금).*$/i, '');
+                            // 공백 정리
+                            tenant = tenant.replace(/\s+/g, ' ').trim();
+                            
+                            // 보증금 찾기 (임차보증금 또는 보증금) - 개선된 패턴
+                            let deposit = 0;
+                            const depositMatch1 = itemText.match(/(?:임차보증금|보증금)\s*금\s*([0-9,]+)\s*원/i);
+                            if (depositMatch1) {
+                                deposit = parseInt(depositMatch1[1].replace(/,/g, ''));
+                            } else {
+                                // 일반 금액 패턴으로 다시 시도
+                                const amountMatch = itemText.match(/금\s*([0-9,]+)\s*원/);
+                                if (amountMatch) {
+                                    deposit = parseInt(amountMatch[1].replace(/,/g, ''));
+                                }
+                            }
+                            
+                            if (tenant && deposit > 0) {
+                                // 기존 항목이 없거나, 순위번호가 더 낮은(큰 숫자) 경우에만 추가
+                                const existingEntry = loansMap.get(baseRank);
+                                if (!existingEntry || parseInt(baseRank) > existingEntry.rank) {
+                                    loansMap.set(baseRank, {
+                                        amount: deposit,
+                                        holder: "[임차권자] " + tenant,
+                                        rank: parseInt(baseRank),
+                                        isLease: true
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // 임차권인 경우 금액 제한 완화 (100만원 이상 또는 임차권인 경우 포함)
+            const loans = Array.from(loansMap.values()).filter(l => l.amount > 1000000 || (l.isLease && l.amount > 0)).sort((a,b) => a.rank - b.rank).slice(0, 4);
+            for(let i=1; i<=4; i++) {
+                document.getElementById(`bank${i}`).value = "";
+                document.getElementById(`bond${i}`).value = "";
+                document.getElementById(`principal${i}`).value = "";
+            }
+            for (let i = 0; i < loans.length; i++) {
+                document.getElementById(`bank${i+1}`).value = loans[i].holder;
+                // 임차권인 경우 "임차보증금 금 + 만원단위" 형식으로 표시
+                if (loans[i].isLease) {
+                    // 만원 단위로 변환하여 표시 (콤마 포함)
+                    const manwon = Math.round(loans[i].amount / 10000);
+                    const formattedAmount = manwon.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+                    document.getElementById(`bond${i+1}`).value = "임차보증금 금 " + formattedAmount;
+                } else {
+                    // 근저당권인 경우 만원 단위로 변환하여 표시
+                    const manwon = Math.round(loans[i].amount / 10000);
+                    document.getElementById(`bond${i+1}`).value = manwon.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+                }
+                autoCalcPrincipal(i+1, true);
+            }
+        }
+
+        async function generateReport() {
+            const kbPriceRaw = document.getElementById('kbPrice').value.replace(/,/g, '');
+            const kbPriceVal = parseInt(kbPriceRaw) || 0;
+            const areaVal = document.getElementById('areaInput').value;
+            
+            if(!kbPriceVal) {
+                alert("KB 시세를 입력해주세요.");
+                return;
+            }
+            
+            if(!globalRegistryData && !globalPdfText) {
+                alert("등기부 PDF를 먼저 업로드하거나 발급해주세요.");
+                return;
+            }
+
+            // 로딩 표시
+            const reportContent = document.getElementById('aiReportContent');
+            reportContent.innerHTML = `
+                <div class="flex flex-col items-center justify-center py-20">
+                    <i class="fa-solid fa-spinner fa-spin text-5xl text-blue-600 mb-4"></i>
+                    <div class="text-xl font-bold text-gray-700 mb-2">AI 리포트 생성 중...</div>
+                    <div class="text-sm text-gray-500">잠시만 기다려주세요</div>
+                </div>
+            `;
+
+            // 기대출 데이터 수집
+            const loans = [];
+            for(let i=1; i<=4; i++) {
+                const bank = document.getElementById(`bank${i}`).value;
+                const bond = document.getElementById(`bond${i}`).value.replace(/,/g, '');
+                const ratio = document.getElementById(`ratio${i}`).value;
+                const prin = document.getElementById(`principal${i}`).value.replace(/,/g, '');
+                if(bond && parseInt(bond) > 0) {
+                    loans.push({
+                        bank: bank || `은행${i}`,
+                        bond: parseInt(bond),
+                        ratio: parseInt(ratio) || 120,
+                        principal: parseInt(prin) || 0
+                    });
+                }
+            }
+
+            const userInputs = {
+                ownerName: globalOwnerName,
+                address: globalAddress,
+                kbPrice: kbPriceVal,
+                area: areaVal,
+                loans: loans,
+                clientName: document.getElementById('clientName').value || '',
+                regionType: document.getElementById('regionType').value || ''
+            };
+
+            try {
+                const res = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        registryData: globalRegistryData || [],
+                        userInputs: userInputs,
+                        pdfText: globalPdfText || ''
+                    })
+                });
+
+                // 응답 상태 확인
+                if (!res.ok) {
+                    const errorText = await res.text();
+                    let errorData;
+                    try {
+                        errorData = JSON.parse(errorText);
+                    } catch {
+                        errorData = { msg: `서버 오류 (${res.status}): ${errorText.substring(0, 200)}` };
+                    }
+                    throw new Error(errorData.msg || `서버 오류 (${res.status})`);
+                }
+
+                const data = await res.json();
+                
+                if(data.success && data.analysis) {
+                    // 마크다운을 HTML로 변환
+                    let htmlContent = marked.parse(data.analysis);
+                    // 강조 부분(볼드)을 파란색으로 스타일링
+                    htmlContent = htmlContent.replace(/<strong>(.*?)<\/strong>/g, '<strong style="color: #3182f6; font-weight: 700;">$1</strong>');
+                    reportContent.innerHTML = `
+                        <div class="bg-white p-6 rounded-xl border border-gray-200">
+                            ${htmlContent}
+                        </div>
+                    `;
+                    
+                    // 저장, 공유 및 복사 버튼 표시
+                    document.getElementById('shareReportBtn').classList.remove('hidden');
+                    document.getElementById('saveReportBtn').classList.remove('hidden');
+                    document.getElementById('copyReportBtn').classList.remove('hidden');
+                    
+                    // 리포트 데이터 저장 (PDF 포함)
+                    window.currentReport = {
+                        analysis: data.analysis,
+                        userInputs: userInputs,
+                        pdfHex: globalPdfHex,
+                        pdfBlob: globalPdfBlob,
+                        registryData: globalRegistryData,
+                        pdfText: globalPdfText
+                    };
+                    
+                    // 스크롤 위치 고정 (현재 위치 유지)
+                } else {
+                    let errorMsg = data.msg || '알 수 없는 오류가 발생했습니다.';
+                    let helpMsg = '';
+                    
+                    // API 키 관련 오류인 경우 도움말 표시
+                    if (errorMsg.includes('API key') || errorMsg.includes('403') || errorMsg.includes('leaked') || errorMsg.includes('GEMINI_API_KEY')) {
+                        helpMsg = `
+                            <div class="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                                <p class="text-yellow-800 font-bold mb-2"><i class="fa-solid fa-info-circle mr-2"></i>해결 방법:</p>
+                                <ol class="text-yellow-700 text-sm space-y-1 ml-4 list-decimal">
+                                    <li>Cloudtype 대시보드에서 <strong>환경 변수</strong> 메뉴로 이동</li>
+                                    <li><strong>GEMINI_API_KEY</strong> 환경 변수 추가</li>
+                                    <li><a href="https://aistudio.google.com/app/apikey" target="_blank" class="underline font-bold">Google AI Studio</a>에서 새 API 키 발급</li>
+                                    <li>발급받은 API 키를 환경 변수에 설정</li>
+                                    <li>서비스 재시작</li>
+                                </ol>
+                            </div>
+                        `;
+                    }
+                    
+                    reportContent.innerHTML = `
+                        <div class="bg-red-50 p-6 rounded-xl border border-red-200">
+                            <p class="text-red-700 font-bold"><i class="fa-solid fa-triangle-exclamation mr-2"></i>리포트 생성 실패</p>
+                            <p class="text-red-600 mt-2">${errorMsg}</p>
+                            ${helpMsg}
+                            <details class="mt-4">
+                                <summary class="text-xs text-gray-500 cursor-pointer">상세 오류 정보 (클릭하여 확인)</summary>
+                                <pre class="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">${JSON.stringify(data, null, 2)}</pre>
+                            </details>
+                        </div>
+                    `;
+                }
+            } catch(e) {
+                console.error('리포트 생성 오류:', e);
+                const errorMessage = e.message || e.toString() || '알 수 없는 오류가 발생했습니다.';
+                reportContent.innerHTML = `
+                    <div class="bg-red-50 p-6 rounded-xl border border-red-200">
+                        <p class="text-red-700 font-bold"><i class="fa-solid fa-triangle-exclamation mr-2"></i>오류 발생</p>
+                        <p class="text-red-600 mt-2">${errorMessage}</p>
+                        <details class="mt-4">
+                            <summary class="text-xs text-gray-500 cursor-pointer">상세 오류 정보 (클릭하여 확인)</summary>
+                            <pre class="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">${e.stack || JSON.stringify(e, null, 2)}</pre>
+                        </details>
+                        <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                            <p class="text-blue-800 font-bold mb-2"><i class="fa-solid fa-lightbulb mr-2"></i>확인 사항:</p>
+                            <ul class="text-blue-700 text-sm space-y-1 ml-4 list-disc">
+                                <li>서버가 실행 중인지 확인하세요</li>
+                                <li>네트워크 연결을 확인하세요</li>
+                                <li>브라우저 콘솔(F12)에서 추가 오류 정보를 확인하세요</li>
+                                <li>필수 입력 항목(KB시세, 등기부 PDF)이 모두 입력되었는지 확인하세요</li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        async function saveReport() {
+            if(!window.currentReport) {
+                alert("저장할 리포트가 없습니다.");
+                return;
+            }
+
+            // 현재 입력된 모든 데이터 수집
+            const loans = [];
+            for(let i=1; i<=4; i++) {
+                const bank = document.getElementById(`bank${i}`).value;
+                const bond = document.getElementById(`bond${i}`).value.replace(/,/g, '');
+                const ratio = document.getElementById(`ratio${i}`).value;
+                const prin = document.getElementById(`principal${i}`).value.replace(/,/g, '');
+                if(bond && parseInt(bond) > 0) {
+                    loans.push({
+                        bank: bank || `은행${i}`,
+                        bond: parseInt(bond),
+                        ratio: parseInt(ratio) || 120,
+                        principal: parseInt(prin) || 0
+                    });
+                }
+            }
+
+            // PDF가 없으면 저장하지 않음
+            if (!globalPdfHex && !globalPdfBlob) {
+                alert("⚠️ PDF 파일이 없습니다. 등기부 PDF를 먼저 업로드하거나 발급해주세요.");
+                return;
+            }
+
+            // PDF hex 데이터가 없으면 Blob에서 생성
+            let pdfHexToSave = globalPdfHex || '';
+            if (!pdfHexToSave && globalPdfBlob) {
+                // Blob을 hex 문자열로 변환 (비동기 처리 필요)
+                alert("⚠️ PDF hex 데이터가 없습니다. PDF를 다시 업로드하거나 발급해주세요.");
+                return;
+            }
+
+            // PDF hex 데이터 검증
+            if (!pdfHexToSave || pdfHexToSave.length < 100) {
+                alert("⚠️ PDF 데이터가 올바르지 않습니다. PDF를 다시 업로드하거나 발급해주세요.");
+                return;
+            }
+
+            const saveData = {
+                id: Date.now(),
+                date: new Date().toLocaleString('ko-KR'),
+                owner: globalOwnerName,
+                address: globalAddress,
+                pdfHex: pdfHexToSave, // PDF hex 데이터 저장 (원본 분석에 사용된 PDF)
+                registryData: globalRegistryData,
+                pdfText: globalPdfText,
+                userInputs: {
+                    ownerName: globalOwnerName,
+                    address: globalAddress,
+                    kbPrice: parseInt(document.getElementById('kbPrice').value.replace(/,/g, '')) || 0,
+                    area: document.getElementById('areaInput').value,
+                    loans: loans,
+                    clientName: document.getElementById('clientName').value || '',
+                    regionType: document.getElementById('regionType').value || ''
+                },
+                analysis: window.currentReport.analysis
+            };
+
+            console.log('💾 리포트 저장:', {
+                id: saveData.id,
+                owner: saveData.owner,
+                address: saveData.address,
+                pdfHexLength: saveData.pdfHex.length,
+                hasAnalysis: !!saveData.analysis
+            });
+
+            // 로컬 스토리지에 저장
+            let history = JSON.parse(localStorage.getItem('reportHistory') || "[]");
+            history.unshift(saveData);
+            // 최대 50개까지만 저장
+            history = history.slice(0, 50);
+            localStorage.setItem('reportHistory', JSON.stringify(history));
+            
+            // 사이드바 업데이트
+            loadSidebarHistory();
+
+            // 서버에도 저장 (기존 기능 유지) - PDF 포함
+            try {
+                const res = await fetch('/api/share', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        pdfHex: globalPdfHex || window.currentReport.pdfHex || '',
+                        aiText: window.currentReport.analysis,
+                        metaData: {
+                            owner: window.currentReport.userInputs.ownerName,
+                            address: window.currentReport.userInputs.address,
+                            kbPrice: window.currentReport.userInputs.kbPrice,
+                            area: window.currentReport.userInputs.area,
+                            date: new Date().toISOString()
+                        }
+                    })
+                });
+
+                const data = await res.json();
+                if(data.success) {
+                    alert(`✅ 리포트 저장 완료!\n왼쪽 사이드바에서 확인할 수 있습니다.`);
+                } else {
+                    alert("서버 저장 실패 (로컬 저장은 완료됨)");
+                }
+            } catch(e) {
+                console.error(e);
+                alert("서버 저장 중 오류 발생 (로컬 저장은 완료됨)");
+            }
+        }
+
+        function copyReport() {
+            if(!window.currentReport || !window.currentReport.analysis) {
+                alert("복사할 리포트가 없습니다.");
+                return;
+            }
+
+            navigator.clipboard.writeText(window.currentReport.analysis).then(() => {
+                alert("✅ 리포트 내용이 클립보드에 복사되었습니다!");
+            }).catch(() => {
+                alert("복사 실패");
+            });
+        }
+
+        async function shareReport() {
+            if(!window.currentReport || !window.currentReport.analysis) {
+                alert("공유할 리포트가 없습니다.");
+                return;
+            }
+
+            // PDF hex 데이터 확인
+            const pdfHexToShare = globalPdfHex || window.currentReport.pdfHex || '';
+            if (!pdfHexToShare || pdfHexToShare.length < 100) {
+                alert("⚠️ PDF 데이터가 없습니다. PDF를 다시 업로드하거나 발급해주세요.");
+                return;
+            }
+
+            try {
+                // 로딩 표시
+                const shareBtn = document.getElementById('shareReportBtn');
+                const originalText = shareBtn.innerHTML;
+                shareBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> 공유 중...';
+                shareBtn.disabled = true;
+
+                // 서버에 공유 데이터 저장
+                const res = await fetch('/api/share', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        pdfHex: pdfHexToShare,
+                        aiText: window.currentReport.analysis,
+                        userInputs: window.currentReport.userInputs,
+                        registryData: window.currentReport.registryData || globalRegistryData,
+                        pdfText: window.currentReport.pdfText || globalPdfText,
+                        metaData: {
+                            owner: window.currentReport.userInputs.ownerName,
+                            address: window.currentReport.userInputs.address,
+                            kbPrice: window.currentReport.userInputs.kbPrice,
+                            area: window.currentReport.userInputs.area,
+                            date: new Date().toISOString()
+                        }
+                    })
+                });
+
+                const data = await res.json();
+                
+                if(data.success && data.reportId) {
+                    // 공유 URL 생성
+                    const shareUrl = `${window.location.origin}/share/${data.reportId}`;
+                    
+                    // 클립보드에 복사
+                    await navigator.clipboard.writeText(shareUrl);
+                    
+                    // 버튼 원상복구
+                    shareBtn.innerHTML = originalText;
+                    shareBtn.disabled = false;
+                    
+                    alert(`✅ 공유 링크가 생성되었습니다!\n\n링크가 클립보드에 복사되었습니다.\n\n${shareUrl}\n\n이 링크를 누구나 열어볼 수 있습니다.`);
+                } else {
+                    throw new Error(data.msg || '공유 실패');
+                }
+            } catch(e) {
+                console.error(e);
+                const shareBtn = document.getElementById('shareReportBtn');
+                shareBtn.innerHTML = '<i class="fa-solid fa-share-nodes mr-2"></i> 공유하기';
+                shareBtn.disabled = false;
+                alert("❌ 공유 중 오류가 발생했습니다: " + (e.message || '알 수 없는 오류'));
+            }
+        }
+
+        function copyDataForGems() {
+            const kbPriceRaw = document.getElementById('kbPrice').value.replace(/,/g, '');
+            const kbPriceVal = parseInt(kbPriceRaw) || 0;
+            const areaVal = document.getElementById('areaInput').value;
+            if(!kbPriceVal) return alert("KB 시세를 입력해주세요.");
+
+            const uk = Math.floor(kbPriceVal / 10000);
+            const man = kbPriceVal % 10000;
+            const kbPriceKorean = (uk > 0 ? uk + "억 " : "") + (man > 0 ? man.toLocaleString() + "만원" : (uk > 0 ? "원" : "0원"));
+
+            let loanText = "";
+            for(let i=1; i<=4; i++) {
+                const bank = document.getElementById(`bank${i}`).value;
+                const bond = document.getElementById(`bond${i}`).value;
+                const ratio = document.getElementById(`ratio${i}`).value;
+                const prin = document.getElementById(`principal${i}`).value;
+                if(bond) loanText += `${i}순위. ${bank}: 원금 ${prin}만원 / 채권액 ${bond}만원 (${ratio}%)\n`;
+            }
+
+            const clientName = document.getElementById('clientName').value || '';
+            const regionType = document.getElementById('regionType').value || '';
+            const regionText = regionType === 'A' ? '[A]투기과열' : regionType === 'B' ? '[B]수도권' : regionType === 'C' ? '[C]지방' : '';
+            
+            // 권리분석데이터 내 물건지 전체주소 사용
+            const fullAddress = document.getElementById('displayAddress').innerText || globalAddress || '';
+            
+            const snapshot = `
+[대출 분석용 데이터 스냅샷]
+────────────────────────
+1. 기본 정보 (자릿수 엄수!)
+- 소유자: ${globalOwnerName} 님
+- 주소: ${fullAddress}
+- KB시세: ${kbPriceVal.toLocaleString()}만원 (읽기: ${kbPriceKorean}) 
+- 전용면적: ${areaVal}㎡
+${clientName ? `- 의뢰자: ${clientName}` : ''}
+${regionText ? `- 지역구분: ${regionText}` : ''}
+
+2. 기대출 상세 현황
+${loanText || "기대출 내역 없음"}
+
+3. 특이사항(갑구)
+${document.getElementById('gapguSection').classList.contains('hidden') ? "기록사항 없음" : "압류/가압류 등 권리제한 사항 확인 필요"}
+────────────────────────
+
+[요청사항]
+위 데이터를 바탕으로 당신의 지침에 저장된 **[최종 리포트 템플릿]** 양식에 맞춰 분석 리포트를 작성하십시오. 
+함께 업로드하는 등기부 PDF와 위 데이터를 대조하여 Case 1~6의 한도를 정확히 산출하십시오. 
+KB시세는 반드시 ${kbPriceVal.toLocaleString()}만원으로 고정하여 계산하십시오. 자릿수 오차가 없어야 합니다.
+줄바꿈과 강조(Bold) 규칙을 엄격히 준수하십시오.
+            `.trim();
+
+            navigator.clipboard.writeText(snapshot).then(() => {
+                alert("✅ 분석 데이터 복사 완료!");
+                saveToHistoryLocal(snapshot);
+            });
+        }
+
+        // Gems 팝업 열기 수정
+        function openGemsWindow() {
+            const gemsUrl = "https://gemini.google.com/gem/1zUCR8cQE7KyTY2MLzetai6xw0UUwBwFG?usp=sharing";
+            const width = 1200;
+            const height = 900;
+            const left = (window.screen.width / 2) - (width / 2);
+            const top = (window.screen.height / 2) - (height / 2);
+            window.open(gemsUrl, 'gemsPopup', `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`);
+        }
+
+        function saveToHistoryLocal(text) {
+            let history = JSON.parse(localStorage.getItem('consultHistory') || "[]");
+            const item = { id: Date.now(), date: new Date().toLocaleString(), owner: globalOwnerName, address: globalAddress };
+            history.unshift(item);
+            localStorage.setItem('consultHistory', JSON.stringify(history.slice(0, 20)));
+            loadSidebarHistory();
+        }
+
+        function updateKoreanMoney(input) {
+            const val = parseInt(input.value.replace(/,/g, ''));
+            const display = document.getElementById('kbKoreanText');
+            if (!val) { display.innerText = ""; return; }
+            const uk = Math.floor(val / 10000); const man = val % 10000;
+            let result = "";
+            if (uk > 0) result += uk + "억 ";
+            if (man > 0) result += man.toLocaleString() + "만원";
+            display.innerText = result.trim();
+        }
+
+        function selectRegion(type) {
+            if (!type) {
+                // 빈 값으로 초기화
+                document.getElementById('regionBtnA').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+                document.getElementById('regionBtnA').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+                document.getElementById('regionBtnB').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+                document.getElementById('regionBtnB').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+                document.getElementById('regionBtnC').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+                document.getElementById('regionBtnC').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+                document.getElementById('regionType').value = "";
+                return;
+            }
+            
+            // 모든 버튼 초기화
+            document.getElementById('regionBtnA').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+            document.getElementById('regionBtnA').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+            document.getElementById('regionBtnB').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+            document.getElementById('regionBtnB').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+            document.getElementById('regionBtnC').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+            document.getElementById('regionBtnC').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+            
+            // 선택된 버튼 스타일 적용
+            const selectedBtn = document.getElementById(`regionBtn${type}`);
+            if (selectedBtn) {
+                selectedBtn.classList.remove('bg-white', 'text-gray-700', 'border-gray-300');
+                selectedBtn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+            }
+            
+            // hidden input에 값 저장
+            document.getElementById('regionType').value = type;
+        }
+
+        // PDF 팝업 열기 수정
+        function openPdfViewer() { 
+            if(!globalPdfBlob) {
+                alert("PDF 파일이 없습니다. 저장된 리포트를 불러온 경우 PDF가 복원되지 않았을 수 있습니다.");
+                return;
+            }
+            
+            try {
+                const fileURL = window.URL.createObjectURL(globalPdfBlob);
+                const width = 1000;
+                const height = 900;
+                const left = (window.screen.width / 2) - (width / 2);
+                const top = (window.screen.height / 2) - (height / 2);
+                const popup = window.open(fileURL, 'pdfPopup', `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`);
+                
+                if (!popup) {
+                    alert("팝업이 차단되었습니다. 브라우저 설정에서 팝업을 허용해주세요.");
+                }
+                
+                console.log('📄 PDF 팝업 열기:', {
+                    size: globalPdfBlob.size,
+                    owner: globalOwnerName,
+                    address: globalAddress
+                });
+            } catch(e) {
+                console.error('PDF 팝업 열기 실패:', e);
+                alert(`PDF 열기 중 오류가 발생했습니다: ${e.message}`);
+            }
+        }
+
+        function savePdfAsCustom() { 
+            if(!globalPdfBlob) {
+                alert("PDF 파일이 없습니다. 저장된 리포트를 불러온 경우 PDF가 복원되지 않았을 수 있습니다.");
+                return;
+            }
+            
+            try {
+                const defaultFileName = `${globalOwnerName}_${globalAddress}`.replace(/[<>:"/\\|?*]/g, '_');
+                const fileName = prompt("저장할 파일명", defaultFileName);
+                
+                if(fileName) {
+                    const a = document.createElement('a');
+                    a.href = window.URL.createObjectURL(globalPdfBlob);
+                    a.download = fileName + ".pdf";
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    
+                    // 메모리 정리
+                    setTimeout(() => {
+                        window.URL.revokeObjectURL(a.href);
+                    }, 100);
+                    
+                    console.log('💾 PDF 저장:', {
+                        fileName: fileName,
+                        size: globalPdfBlob.size,
+                        owner: globalOwnerName
+                    });
+                }
+            } catch(e) {
+                console.error('PDF 저장 실패:', e);
+                alert(`PDF 저장 중 오류가 발생했습니다: ${e.message}`);
+            }
+        }
+        function openKBLand() {
+            if (globalAddress) {
+                const match = globalAddress.match(/(\S+[동읍면])\s+(\d+(?:-\d+)?)/);
+                const copyText = match ? `${match[1]} ${match[2]}` : globalAddress;
+                navigator.clipboard.writeText(copyText).then(() => {
+                    alert(`'${copyText}' 복사완료!`);
+                    window.open('https://kbland.kr/mobile', 'kbPopup', 'width=450,height=800');
+                });
+            } else window.open('https://kbland.kr/mobile', 'kbPopup', 'width=450,height=800');
+        }
+        function extractCleanAddress(addr) { const match = addr.match(/(\S+[동리가])\s+(\d+(?:-\d+)?)/); return match ? match[0] : addr; }
+        function formatMoney(e) { e.value = e.value.replace(/\D/g,'').replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+        function autoFindRatio(bond) {
+            if (!bond || bond <= 0) return 120;
+            const ratios = [110, 120, 115, 125, 130, 140, 150];
+            for (const ratio of ratios) {
+                const principal = bond / (ratio / 100);
+                if (principal === Math.round(principal)) {
+                    return ratio;
+                }
+            }
+            return 120;
+        }
+        function autoCalcPrincipal(i, autoSetRatio = true) {
+            const bond = (parseFloat(document.getElementById(`bond${i}`).value.replace(/,/g, '')) || 0);
+            if (bond > 0) {
+                if (autoSetRatio) {
+                    const autoRatio = autoFindRatio(bond);
+                    document.getElementById(`ratio${i}`).value = autoRatio;
+                }
+                const ratio = parseFloat(document.getElementById(`ratio${i}`).value) || 120;
+                document.getElementById(`principal${i}`).value = Math.round(bond / (ratio / 100)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+            } else {
+                document.getElementById(`principal${i}`).value = "";
+            }
+        }
+        function loadSidebarHistory() {
+            const list = document.getElementById('historyList');
+            // 리포트 저장 데이터와 기존 상담 기록 모두 표시
+            const reportHistory = JSON.parse(localStorage.getItem('reportHistory') || "[]");
+            const consultHistory = JSON.parse(localStorage.getItem('consultHistory') || "[]");
+            
+            // 리포트 저장 데이터를 우선 표시
+            const allHistory = [...reportHistory, ...consultHistory].sort((a, b) => {
+                const aId = a.id || 0;
+                const bId = b.id || 0;
+                return bId - aId;
+            }).slice(0, 20); // 최대 20개만 표시
+            
+            list.innerHTML = allHistory.length ? "" : '<div class="text-center text-gray-400 text-xs py-10">기록이 없습니다.</div>';
+            
+            allHistory.forEach(h => {
+                const div = document.createElement('div');
+                div.className = "history-item";
+                
+                // 리포트 저장 데이터인지 확인 (analysis 필드가 있으면 리포트 저장 데이터)
+                const isReport = h.analysis !== undefined;
+                const dateStr = h.date ? (h.date.includes('. ') ? h.date.split('. ')[1] : h.date.split(' ')[1] || h.date) : '';
+                
+                div.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="font-bold text-gray-800 text-sm truncate w-24">${h.owner || '고객'}</div>
+                        <div class="text-[10px] text-gray-400">${dateStr}</div>
+                    </div>
+                    <div class="text-xs text-gray-500 truncate mt-1">${h.address || ''}</div>
+                    ${isReport ? '<div class="text-[10px] text-blue-600 mt-1"><i class="fa-solid fa-file-invoice-dollar mr-1"></i>완전 리포트</div>' : ''}
+                `;
+                
+                // 리포트 저장 데이터인 경우 클릭 시 불러오기
+                if (isReport) {
+                    div.onclick = () => loadSavedReport(h);
+                }
+                
+                list.appendChild(div);
+            });
+            
+            // 스크롤바를 상단에 고정
+            list.scrollTop = 0;
+        }
+        
+        function loadSavedReport(savedData) {
+            if(!confirm("저장된 리포트를 불러오시겠습니까? 현재 입력된 데이터는 초기화됩니다.")) return;
+            
+            // 전역 변수 복원
+            globalOwnerName = savedData.owner || "고객";
+            globalAddress = savedData.address || "";
+            globalPdfHex = savedData.pdfHex || "";
+            globalRegistryData = savedData.registryData || null;
+            globalPdfText = savedData.pdfText || "";
+            
+            // PDF Blob 복원 (저장된 리포트에 맞는 PDF 설정)
+            if (savedData.pdfHex && savedData.pdfHex.length > 0) {
+                try {
+                    // PDF hex 문자열을 바이트 배열로 변환
+                    const hexString = savedData.pdfHex.replace(/\s/g, ''); // 공백 제거
+                    if (hexString.length % 2 !== 0) {
+                        throw new Error('PDF hex 문자열 길이가 올바르지 않습니다.');
+                    }
+                    const bytes = new Uint8Array(hexString.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
+                    globalPdfBlob = new Blob([bytes], {type: 'application/pdf'});
+                    
+                    // PDF가 제대로 복원되었는지 확인
+                    if (globalPdfBlob.size === 0) {
+                        throw new Error('PDF 파일 크기가 0입니다.');
+                    }
+                    
+                    document.getElementById('pdfControlPanel').classList.remove('hidden');
+                    console.log('✅ PDF 복원 완료:', { 
+                        size: globalPdfBlob.size, 
+                        hexLength: savedData.pdfHex.length,
+                        owner: savedData.owner,
+                        address: savedData.address
+                    });
+                } catch(e) {
+                    console.error("PDF 복원 실패:", e);
+                    alert(`⚠️ PDF 파일 복원 중 오류가 발생했습니다.\n${e.message}`);
+                    document.getElementById('pdfControlPanel').classList.add('hidden');
+                    globalPdfBlob = null;
+                }
+            } else {
+                // PDF가 없으면 PDF 컨트롤 패널 숨김
+                document.getElementById('pdfControlPanel').classList.add('hidden');
+                globalPdfBlob = null;
+                console.warn('⚠️ 저장된 리포트에 PDF 데이터가 없습니다.');
+            }
+            
+            // 화면에 데이터 표시
+            document.getElementById('displayOwner').innerText = globalOwnerName;
+            document.getElementById('displayAddress').innerText = globalAddress;
+            document.getElementById('areaInput').value = savedData.userInputs?.area || "";
+            document.getElementById('clientName').value = savedData.userInputs?.clientName || "";
+            document.getElementById('kbPrice').value = savedData.userInputs?.kbPrice ? savedData.userInputs.kbPrice.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+            updateKoreanMoney(document.getElementById('kbPrice'));
+            // 지역구분 복원
+            if (savedData.userInputs?.regionType) {
+                selectRegion(savedData.userInputs.regionType);
+            } else {
+                document.getElementById('regionType').value = "";
+                document.getElementById('regionBtnA').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+                document.getElementById('regionBtnA').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+                document.getElementById('regionBtnB').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+                document.getElementById('regionBtnB').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+                document.getElementById('regionBtnC').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+                document.getElementById('regionBtnC').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+            }
+            
+            // 기대출 데이터 복원
+            const loans = savedData.userInputs?.loans || [];
+            for(let i=1; i<=4; i++) {
+                const loan = loans[i-1];
+                if(loan) {
+                    document.getElementById(`bank${i}`).value = loan.bank || "";
+                    document.getElementById(`bond${i}`).value = loan.bond ? loan.bond.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+                    document.getElementById(`ratio${i}`).value = loan.ratio || 120;
+                    document.getElementById(`principal${i}`).value = loan.principal ? loan.principal.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+                } else {
+                    document.getElementById(`bank${i}`).value = "";
+                    document.getElementById(`bond${i}`).value = "";
+                    document.getElementById(`ratio${i}`).value = "120";
+                    document.getElementById(`principal${i}`).value = "";
+                }
+            }
+            
+            // AI 분석 리포트 표시
+            if(savedData.analysis) {
+                let htmlContent = marked.parse(savedData.analysis);
+                // 강조 부분(볼드)을 파란색으로 스타일링
+                htmlContent = htmlContent.replace(/<strong>(.*?)<\/strong>/g, '<strong style="color: #3182f6; font-weight: 700;">$1</strong>');
+                document.getElementById('aiReportContent').innerHTML = `
+                    <div class="bg-white p-6 rounded-xl border border-gray-200">
+                        ${htmlContent}
+                    </div>
+                `;
+                
+                // 저장, 공유 및 복사 버튼 표시
+                document.getElementById('shareReportBtn').classList.remove('hidden');
+                document.getElementById('saveReportBtn').classList.remove('hidden');
+                document.getElementById('copyReportBtn').classList.remove('hidden');
+                
+                // 현재 리포트 데이터 저장 (PDF 포함)
+                window.currentReport = {
+                    analysis: savedData.analysis,
+                    userInputs: savedData.userInputs,
+                    pdfHex: savedData.pdfHex,
+                    pdfBlob: globalPdfBlob,
+                    registryData: savedData.registryData,
+                    pdfText: savedData.pdfText
+                };
+                
+                // 스크롤 위치 최상단으로 이동
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+            
+            alert("✅ 저장된 리포트를 불러왔습니다!");
+        }
+        function clearHistory() { if(confirm("삭제하시겠습니까?")) { localStorage.removeItem('consultHistory'); loadSidebarHistory(); } }
+        function resetFormData() {
+            if(!confirm("입력한 모든 데이터를 초기화하시겠습니까?")) return;
+            globalOwnerName = "고객";
+            globalAddress = "";
+            globalPdfBlob = null;
+            globalPdfHex = "";
+            globalRegistryData = null;
+            globalPdfText = "";
+            document.getElementById('displayOwner').textContent = "-";
+            document.getElementById('displayAddress').textContent = "-";
+            document.getElementById('areaInput').value = "";
+            document.getElementById('clientName').value = "";
+            document.getElementById('kbPrice').value = "";
+            document.getElementById('kbKoreanText').textContent = "";
+            document.getElementById('regionType').value = "";
+            // 지역구분 버튼 초기화
+            selectRegion(''); // 빈 값으로 초기화
+            document.getElementById('regionBtnA').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+            document.getElementById('regionBtnA').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+            document.getElementById('regionBtnB').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+            document.getElementById('regionBtnB').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+            document.getElementById('regionBtnC').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+            document.getElementById('regionBtnC').classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+            for(let i = 1; i <= 4; i++) {
+                document.getElementById(`bank${i}`).value = "";
+                document.getElementById(`bond${i}`).value = "";
+                document.getElementById(`principal${i}`).value = "";
+                document.getElementById(`ratio${i}`).value = "120";
+            }
+            const gapguSection = document.getElementById('gapguSection');
+            const gapguList = document.getElementById('gapguList');
+            gapguList.innerHTML = "";
+            gapguSection.classList.add('hidden');
+            document.getElementById('pdfControlPanel').classList.add('hidden');
+            alert("✅ 모든 데이터가 초기화되었습니다.");
+        }
+    </script>
+</body>
+</html>

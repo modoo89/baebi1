@@ -1,0 +1,11 @@
+{
+  "name": "loan-biseo-pro",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Loan assistant web app with PDF parsing and report generation",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/run_report_engine_tests.js"
+  }
+}

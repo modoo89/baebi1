@@ -1,0 +1,18 @@
+# 환경 변수 파일
+.env
+.env.local
+.env.*.local
+
+# Node modules
+node_modules/
+
+# 로그 파일
+*.log
+npm-debug.log*
+
+# 리포트 파일 (선택사항)
+public/reports/
+
+# OS 파일
+.DS_Store
+Thumbs.db

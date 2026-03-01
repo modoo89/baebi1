@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>대출비서 관리자</title>
+    <link rel="stylesheet" href="/admin.css" />
+  </head>
+  <body>
+    <main class="admin-wrap">
+      <header class="admin-head">
+        <div>
+          <h1>대출비서 관리자</h1>
+          <p>업로드 PDF와 생성된 리포트를 조회/다운로드합니다.</p>
+        </div>
+        <div class="admin-head-actions">
+          <button id="refreshBtn" type="button">새로고침</button>
+          <a href="/?admin=1&open=settings" class="link-home">금리 설정</a>
+          <a href="/?admin=1&open=rules" class="link-home">규칙표 설정</a>
+          <a href="/" class="link-home">서비스 화면</a>
+        </div>
+      </header>
+
+      <section class="panel">
+        <div class="panel-title">최근 리포트(상담건)</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>생성시각</th>
+                <th>고객명</th>
+                <th>중개사/사무소</th>
+                <th>지역</th>
+                <th>문의요청</th>
+                <th>업로드 PDF</th>
+                <th>리포트</th>
+              </tr>
+            </thead>
+            <tbody id="consultationTableBody">
+              <tr>
+                <td colspan="7" class="empty-cell">데이터를 불러오는 중입니다...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">문의 접수 내역</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>접수시각</th>
+                <th>문의자</th>
+                <th>연락처</th>
+                <th>대출유형</th>
+                <th>문의사항</th>
+                <th>상담고객/소유자</th>
+                <th>주소/지역</th>
+                <th>연결상담ID</th>
+              </tr>
+            </thead>
+            <tbody id="inquiryTableBody">
+              <tr>
+                <td colspan="8" class="empty-cell">데이터를 불러오는 중입니다...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel two-col">
+        <article class="sub-panel">
+          <div class="panel-title">리포트 본문</div>
+          <pre id="reportTextView" class="report-text-view">행을 선택하면 리포트 원문이 표시됩니다.</pre>
+        </article>
+        <article class="sub-panel">
+          <div class="panel-title">업로드 PDF 파일</div>
+          <ul id="uploadList" class="upload-list">
+            <li class="empty-cell">데이터를 불러오는 중입니다...</li>
+          </ul>
+        </article>
+      </section>
+    </main>
+
+    <script src="/admin.js"></script>
+  </body>
+</html>

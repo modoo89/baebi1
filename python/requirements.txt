@@ -1,0 +1,2 @@
+# Optional: server-side PDF byte extraction can be added later.
+# Current parser consumes extracted pdfText from frontend.

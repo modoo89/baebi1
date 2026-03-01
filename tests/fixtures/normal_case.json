@@ -1,0 +1,24 @@
+{
+  "brokerName": "김중개",
+  "officeName": "해피부동산 공인중개사사무소",
+  "customerName": "김윤경",
+  "ownerName": "김윤경",
+  "address": "경기도 수원시 팔달구 매교동 292외 1필지 힐스테이트푸르지오수원 제125동 제8층 제812호",
+  "regionClass": "A",
+  "kbValue": 420000000,
+  "appraisalValue": 420000000,
+  "incomeAnnual": 90000000,
+  "existingDebtAnnual": 3000000,
+  "ownedHomes": 1,
+  "desiredYears": 30,
+  "exclusiveArea": 43.46,
+  "debtRows": [
+    {
+      "rank": 1,
+      "bank": "동수원새마을금고",
+      "bond_won": 346500000,
+      "ratio_percent": 82.5,
+      "principal_won": 288750000
+    }
+  ]
+}

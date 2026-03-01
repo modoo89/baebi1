@@ -1,0 +1,31 @@
+{
+  "brokerName": "고부채중개",
+  "officeName": "테스트부동산",
+  "customerName": "고부채테스트",
+  "ownerName": "고부채테스트",
+  "address": "서울특별시 강남구 역삼동 123-45",
+  "regionClass": "A",
+  "kbValue": 600000000,
+  "appraisalValue": 600000000,
+  "incomeAnnual": 30000000,
+  "existingDebtAnnual": 12000000,
+  "ownedHomes": 2,
+  "desiredYears": 25,
+  "exclusiveArea": 84.12,
+  "debtRows": [
+    {
+      "rank": 1,
+      "bank": "주식회사우리은행",
+      "bond_won": 500000000,
+      "ratio_percent": 120,
+      "principal_won": 416666666
+    },
+    {
+      "rank": 2,
+      "bank": "[전세권자] 김철수",
+      "bond_won": 150000000,
+      "ratio_percent": 100,
+      "principal_won": 150000000
+    }
+  ]
+}
